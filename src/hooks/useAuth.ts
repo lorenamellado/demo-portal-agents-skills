@@ -1,5 +1,6 @@
-import { useState, useCallback } from 'react';
-import type { User, LoginCredentials } from '../types/auth.types';
+import { useState, useCallback } from "react";
+import type { User, LoginCredentials, AuthError } from "../types/auth.types";
+import { loginUser, logoutUser } from "@/services/authService";
 
 interface UseAuthReturn {
   user: User | null;
@@ -12,14 +13,15 @@ interface UseAuthReturn {
 }
 
 const MOCK_USER: User = {
-  id: '1',
-  email: 'usuario@empresa.com',
-  name: 'María García',
-  role: 'admin',
-  createdAt: '2024-01-15T10:30:00Z',
+  id: "1",
+  email: "usuario@empresa.com",
+  name: "María García",
+  role: "admin",
+  createdAt: "2024-01-15T10:30:00Z",
 };
 
-const MOCK_TOKEN = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwiZW1haWwiOiJ1c3VhcmlvQGVtcHJlc2EuY29tIn0';
+const MOCK_TOKEN =
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxIiwiZW1haWwiOiJ1c3VhcmlvQGVtcHJlc2EuY29tIn0";
 
 export function useAuth(): UseAuthReturn {
   const [user, setUser] = useState<User | null>(null);
@@ -27,38 +29,43 @@ export function useAuth(): UseAuthReturn {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const login = useCallback(async (_credentials: LoginCredentials): Promise<void> => {
-    setIsLoading(true);
-    setError(null);
+  const login = useCallback(
+    async (credentials: LoginCredentials): Promise<void> => {
+      setIsLoading(true);
+      setError(null);
 
-    try {
-      // Stub: simula delay de red
-      await new Promise((resolve) => setTimeout(resolve, 800));
+      try {
+        const response = await loginUser(credentials);
+        setUser(response.user);
+        setToken(response.token);
 
-      // Stub: devuelve datos mock
-      setUser(MOCK_USER);
-      setToken(MOCK_TOKEN);
-    } catch {
-      setError('Error al iniciar sesión');
-      throw new Error('Error al iniciar sesión');
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+        // En una aplicación real podrías guardar el token en localStorage aquí
+        // localStorage.setItem('auth_token', response.token);
+      } catch (err) {
+        const authError = err as AuthError;
+        setError(authError.message);
+        throw authError;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [],
+  );
 
   const logout = useCallback(async (): Promise<void> => {
+    if (!token) return;
+
     setIsLoading(true);
-
     try {
-      // Stub: simula delay de red
-      await new Promise((resolve) => setTimeout(resolve, 300));
-
+      await logoutUser(token);
+    } catch (err) {
+      console.error("Error during logout:", err);
+    } finally {
       setUser(null);
       setToken(null);
-    } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [token]);
 
   return {
     user,
